@@ -609,24 +609,8 @@ document.querySelector('form').addEventListener('submit', (e) => {
 
 function addHeader(doc) {
 
-    // -------------------------
-    // Logo placeholder
-    // -------------------------
-
-    doc
-        .rect(50, 30, 35, 35)
-        .fill('#1470af');
-
-    doc
-        .fillColor('#FFFFFF')
-        .font('Helvetica-Bold')
-        .fontSize(22)
-        .text('W', 50, 35, {
-            width: 35,
-            align: 'center',
-            lineBreak: false
-        });
-
+    const pageWidth = doc.page.width;
+    const contentWidth = pageWidth - 100;
 
     // -------------------------
     // Header title
@@ -636,8 +620,8 @@ function addHeader(doc) {
         .fillColor('#000000')
         .font('Helvetica-Bold')
         .fontSize(18)
-        .text('Deal Killers', 100, 30, {
-            width: 412,
+        .text('Walk-Away Test', 50, 30, {
+            width: contentWidth,
             align: 'center',
             lineBreak: false
         });
@@ -648,8 +632,8 @@ function addHeader(doc) {
     // -------------------------
 
     doc
-        .moveTo(100, 55)
-        .lineTo(512, 55)
+        .moveTo(50, 55)
+        .lineTo(pageWidth - 50, 55)
         .lineWidth(1)
         .strokeColor('#1470af')
         .stroke();
@@ -663,15 +647,21 @@ function addHeader(doc) {
         .font('Helvetica-Oblique')
         .fontSize(9)
         .fillColor('#555555')
-        .text('an analysis tool from John', 100, 60, {
-            width: 412,
+        .text('Real Estate Tradecraft.', 50, 60, {
+            width: contentWidth,
             align: 'center',
             lineBreak: false
         });
 
 
-    // Reset text color
-    doc.fillColor('#000000');
+    // Reset text formatting
+    doc
+        .fillColor('#000000')
+        .font('Helvetica')
+        .fontSize(12);
+
+    doc.y = 85;
+    doc.x = 50;
 }
 
 
@@ -702,7 +692,7 @@ function addFooter(doc) {
         .fontSize(8)
         .fillColor('#777777')
         .text(
-            'Deal Killers • Professional Decision-Support Tool',
+            'Walk-Away Test • Professional Decision-Support Tool',
             50,
             pageHeight - 45,
             {
@@ -861,6 +851,8 @@ function generatePDF(formData, recordId) {
         recordId
     );
 
+    createPDFDisclaimer(doc);
+
 
     doc.end();
 
@@ -871,34 +863,34 @@ function createPDFIntro(doc, formData, title) {
 
     const decision = formData.get('decision');
 
-    let decisionText; 
+    const decisionLabels = {
+        'stop': 'STOP',
+        'continue': 'CONTINUE',
+        'require-proof': 'REQUIRE MORE PROOF'
+    };
 
-    if (decision === 'stop') { 
+    const decisionText = decisionLabels[decision] || 'NOT SELECTED';
 
-        decisionText = 'STOP'; 
+    const titleHeight = doc.heightOfString(title, {
+        width: 512
+    });
 
-    } else if (decision === 'continue') {
-
-        decisionText = 'CONTINUE'; 
-
-    } else if (decision === 'require-proof') {
-
-        decisionText = 'REQUIRE MORE PROOF'; 
-
-    }
+    pdfEnsureSpace(doc, titleHeight + 55);
 
 
-    // Title
+    // Title.
     doc
         .font('Helvetica-Bold')
         .fontSize(30)
-        .text(title, 50, doc.y);
-
+        .fillColor('#000000')
+        .text(title, 50, doc.y, {
+            width: 512
+        });
 
     doc.moveDown();
 
 
-    // Selected decision
+    // Selected decision.
     doc
         .font('Helvetica-Bold')
         .fontSize(18)
@@ -907,12 +899,10 @@ function createPDFIntro(doc, formData, title) {
         })
         .font('Helvetica')
         .text(decisionText, {
-            width: 510,
-            align: 'left'
+            width: 512
         });
 
-
-    doc.moveDown();
+    doc.moveDown(1.5);
 
 }
 
@@ -924,7 +914,7 @@ function PDFCreateTable(doc, formData, recordId) {
     const decisionDate = formData.get('date');
 
 
-    // Generate timestamp
+    // Generate timestamp.
     const generatedTimestamp = new Date().toLocaleString('en-US', {
         month: 'long',
         day: 'numeric',
@@ -932,10 +922,10 @@ function PDFCreateTable(doc, formData, recordId) {
         hour: 'numeric',
         minute: '2-digit',
         timeZoneName: 'short'
-    }); 
+    });
 
 
-    // Format decision date
+    // Format decision date.
     const formattedDate = decisionDate
         ? new Date(`${decisionDate}T00:00:00`).toLocaleDateString('en-US', {
             month: 'long',
@@ -945,846 +935,721 @@ function PDFCreateTable(doc, formData, recordId) {
         : '';
 
 
-    const tableX = 50;
-    const tableWidth = 512;
-
-    const detailWidth = 200;
-    const valueWidth = tableWidth - detailWidth;
-
-    const headerHeight = 32;
-
-
     const rows = [
-        [
-            'Decision / deal name',
-            dealReference
-        ],
-        [
-            'Decision owner',
-            decisionOwner
-        ],
-        [
-            'Decision date',
-            formattedDate
-        ],
-        [
-            'Record ID',
-            recordId
-        ],
-        [
-            'Generated',
-            generatedTimestamp
-        ]
+        ['Decision / deal name', dealReference],
+        ['Decision owner', decisionOwner],
+        ['Decision date', formattedDate],
+        ['Record ID', recordId],
+        ['Generated', generatedTimestamp]
     ];
 
 
-    // Font settings
-    const headerFontSize = 14;
-    const bodyFontSize = 12;
+    pdfDrawTable(doc, {
 
+        columns: [
+            {
+                label: 'Decision Details',
+                width: 200
+            },
+            {
+                label: 'Recorded value',
+                width: 312
+            }
+        ],
 
-    // Row settings
-    const rowLineHeight = 12;
-    const minimumRowHeight = rowLineHeight * 2;
+        rows,
 
-
-    // Calculate row heights based on the value column
-    doc
-        .font('Helvetica')
-        .fontSize(bodyFontSize);
-
-
-    const rowHeights = rows.map(row => {
-
-        const valueHeight = doc.heightOfString(row[1] || '', {
-            width: valueWidth - 20,
-            lineGap: 0
-        });
-
-        return Math.max(
-            minimumRowHeight,
-            valueHeight
-        ) + 8;
+        headerHeight: 32,
+        headerFontSize: 14,
+        bodyFontSize: 12,
+        minimumRowHeight: 32,
+        padding: 10
 
     });
 
 
-    // Header
-    const headerY = doc.y;
-
-
-    doc
-        .fillColor('#E6E6E6')
-        .rect(tableX, headerY, detailWidth, headerHeight)
-        .fill();
-
-
-    doc
-        .rect(
-            tableX + detailWidth,
-            headerY,
-            valueWidth,
-            headerHeight
-        )
-        .fill();
-
-
-    // Header borders
-    doc
-        .strokeColor('#104E75')
-        .lineWidth(1)
-        .rect(tableX, headerY, detailWidth, headerHeight)
-        .stroke();
-
-
-    doc
-        .rect(
-            tableX + detailWidth,
-            headerY,
-            valueWidth,
-            headerHeight
-        )
-        .stroke();
-
-
-    // Header text
-    doc
-        .fillColor('#000000')
-        .font('Helvetica-Bold')
-        .fontSize(headerFontSize)
-        .text(
-            'Decision Details',
-            tableX + 10,
-            headerY + 10,
-            {
-                width: detailWidth - 20
-            }
-        )
-        .text(
-            'Recorded value',
-            tableX + detailWidth + 10,
-            headerY + 10,
-            {
-                width: valueWidth - 20
-            }
-        );
-
-
-    // Rows
-    let currentY = headerY + headerHeight;
-
-
-    rows.forEach((row, index) => {
-
-        const rowHeight = rowHeights[index];
-
-        const x1 = tableX;
-        const x2 = tableX + detailWidth;
-
-
-        // Cell backgrounds
-        doc
-            .fillColor('#FFFFFF')
-            .rect(x1, currentY, detailWidth, rowHeight)
-            .fill();
-
-
-        doc
-            .rect(x2, currentY, valueWidth, rowHeight)
-            .fill();
-
-
-        // Cell borders
-        doc
-            .strokeColor('#104E75')
-            .lineWidth(1)
-            .rect(x1, currentY, detailWidth, rowHeight)
-            .stroke();
-
-
-        doc
-            .rect(x2, currentY, valueWidth, rowHeight)
-            .stroke();
-
-
-        // Cell text
-        doc
-            .fillColor('#000000')
-            .font('Helvetica')
-            .fontSize(bodyFontSize)
-            .text(
-                row[0],
-                x1 + 10,
-                currentY + 6,
-                {
-                    width: detailWidth - 20,
-                    lineGap: 0
-                }
-            )
-            .text(
-                row[1] || '',
-                x2 + 10,
-                currentY + 6,
-                {
-                    width: valueWidth - 20,
-                    lineGap: 0
-                }
-            );
-
-
-        currentY += rowHeight;
-
-    });
-
-
-    // Move below table
-    doc.y = currentY;
-
-
-    // Reset formatting
-    doc
-        .fillColor('#000000')
-        .strokeColor('#000000')
-        .font('Helvetica')
-        .fontSize(12);
+    doc.moveDown(1.5);
 
 }
 
 
 function PDFCreateDecisionRecord(doc, formData, recordId) {
 
-    const concern = formData.get('concern'); 
-    const commit = formData.get('commit'); 
-    const supportingFacts = formData.get('supportingFacts'); 
-    const opposingFacts = formData.get('opposingFacts'); 
+    const concern = formData.get('concern');
+    const commit = formData.get('commit');
+    const supportingFacts = formData.get('supportingFacts');
+    const opposingFacts = formData.get('opposingFacts');
     const missingFacts = formData.get('missingFacts');
-    const consequence = formData.get('consequence'); 
+    const consequence = formData.get('consequence');
 
 
-    const contentBottom = 730;
+    // Space before the first section.
+    doc.y += 15;
 
 
-    function checkPageSpace(requiredSpace) {
-
-        if (doc.y + requiredSpace > contentBottom) {
-
-            doc.addPage();
-            doc.y = 100;
-
-        }
-
-    }
+    // Concern.
+    pdfWriteSection(
+        doc,
+        'Concern',
+        concern
+    );
 
 
-    // Space before first section
-    doc.y += 30;
+    // Next commitment.
+    pdfWriteSection(
+        doc,
+        'Next commitment',
+        commit
+    );
 
 
-    // Concern
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Concern', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            concern,
-            50,
-            doc.y
-        );
-
-    doc.moveDown();
+    // Facts supporting the next step.
+    pdfWriteSection(
+        doc,
+        'Facts supporting the next step',
+        supportingFacts
+    );
 
 
-    // Next commitment
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Next commitment', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            commit,
-            50,
-            doc.y
-        );
-
-    doc.moveDown();
+    // Facts arguing against the next step.
+    pdfWriteSection(
+        doc,
+        'Facts arguing against the next step',
+        opposingFacts
+    );
 
 
-    // Facts supporting the next step
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Facts supporting the next step', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            supportingFacts,
-            50,
-            doc.y
-        );
-
-    doc.moveDown();
+    // Missing or unverified facts.
+    pdfWriteSection(
+        doc,
+        'Missing or unverified facts',
+        missingFacts
+    );
 
 
-    // Facts arguing against the next step
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Facts arguing against the next step', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            opposingFacts,
-            50,
-            doc.y
-        );
-
-    doc.moveDown();
+    // Consequence.
+    pdfWriteSection(
+        doc,
+        'Consequence',
+        consequence
+    );
 
 
-    // Missing or unverified facts
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Missing or unverified facts', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            missingFacts,
-            50,
-            doc.y
-        );
-
-    doc.moveDown();
-
-
-    // Consequence
-    checkPageSpace(100);
-
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Consequence', 50, doc.y);
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            consequence,
-            50,
-            doc.y
-        );
+    doc.moveDown(0.5);
 
 }
 
 
 function createPDFFourChecks(doc, formData, recordId) {
 
-    const dealReference = formData.get('dealReference'); 
-    const decision = formData.get('decision'); 
-    const evidenceEnough = formData.get('evidenceEnough'); 
-    const wrongConsequence = formData.get('wrongConsequence'); 
-    const momentum = formData.get('momentum'); 
-    const undoability = formData.get('undoability'); 
-    const decisionRightNow = formData.get('decision-right-now'); 
-    const conditions = formData.get('conditions');  
+    const dealReference = formData.get('dealReference');
+    const decision = formData.get('decision');
+
+    const decisionLabels = {
+        'stop': 'Stop',
+        'continue': 'Continue',
+        'require-proof': 'Require More Proof'
+    };
+
+    const decisionText = decisionLabels[decision] || 'Not selected';
+
+    const evidenceEnough = formData.get('evidenceEnough');
+    const wrongConsequence = formData.get('wrongConsequence');
+    const momentum = formData.get('momentum');
+    const undoability = formData.get('undoability');
+    const decisionRightNow = formData.get('decision-right-now');
+    const conditions = formData.get('conditions');
 
 
-    doc.addPage(); 
-    doc.y = 100;
-
-
-    // Deal reference
+    // Deal reference.
     doc
         .font('Helvetica-Bold')
         .fontSize(16)
-        .text(dealReference, 50, doc.y);
+        .fillColor('#000000')
+        .text(pdfValue(dealReference), 50, doc.y, {
+            width: 512
+        });
 
 
+    // Record ID.
     doc
         .font('Helvetica-Oblique')
         .fontSize(10)
-        .text(recordId, 50, doc.y);
-
+        .fillColor('#555555')
+        .text(pdfValue(recordId), 50, doc.y, {
+            width: 512
+        });
 
     doc.moveDown();
 
 
-    // Selected decision
+    // Selected decision.
     doc
         .font('Helvetica-Bold')
         .fontSize(18)
-        .text(`SELECTED DECISION: ${decision}`, 50, doc.y);
-
+        .fillColor('#000000')
+        .text(`SELECTED DECISION: ${decisionText}`, 50, doc.y, {
+            width: 512
+        });
 
     doc.moveDown();
 
 
-    // Section title
+    // Section title.
     doc
         .font('Helvetica-Bold')
         .fontSize(24)
-        .text('Four decision checks', 50, doc.y);
+        .text('Four decision checks', 50, doc.y, {
+            width: 512
+        });
+
+    doc.moveDown(0.5);
 
 
-    // Table settings
-    const tableX = 50;
-    const tableWidth = 512;
-    const checkWidth = 350;
-    const answerWidth = tableWidth - checkWidth;
-    const rowHeight = 32;
-
-
+    // Table.
     const rows = [
-        ['Evidence Sufficiency', evidenceEnough.toUpperCase()],
-        ['Consequence Clarity', wrongConsequence.toUpperCase().replace('-', ' ')],
-        ['Reversibility', undoability.toUpperCase()],
-        ['Momentum / Sunk-Cost Pressure', momentum.toUpperCase()]
+        [
+            'Evidence Sufficiency',
+            pdfFormatAnswer(evidenceEnough)
+        ],
+        [
+            'Consequence Clarity',
+            pdfFormatAnswer(wrongConsequence)
+        ],
+        [
+            'Reversibility',
+            pdfFormatAnswer(undoability)
+        ],
+        [
+            'Momentum / Sunk-Cost Pressure',
+            pdfFormatAnswer(momentum)
+        ]
     ];
 
 
-    // Header
-    const headerY = doc.y;
+    pdfDrawTable(doc, {
 
-
-    doc
-        .rect(tableX, headerY, checkWidth, rowHeight)
-        .fill('#E6E6E6');
-
-
-    doc
-        .rect(
-            tableX + checkWidth,
-            headerY,
-            answerWidth,
-            rowHeight
-        )
-        .fill('#E6E6E6');
-
-
-    doc
-        .fillColor('#000000')
-        .font('Helvetica-Bold')
-        .fontSize(11)
-        .text(
-            'Check',
-            tableX + 10,
-            headerY + 10,
+        columns: [
             {
-                width: checkWidth - 20
-            }
-        )
-        .text(
-            'Selected answer',
-            tableX + checkWidth + 10,
-            headerY + 10,
+                label: 'Check',
+                width: 350
+            },
             {
-                width: answerWidth - 20
+                label: 'Selected answer',
+                width: 162
             }
-        );
+        ],
 
+        rows,
 
-    // Rows
-    rows.forEach((row, index) => {
-
-        const rowY = headerY + rowHeight + (index * rowHeight);
-
-
-        doc
-            .fillColor('#FFFFFF')
-            .rect(tableX, rowY, checkWidth, rowHeight)
-            .stroke('#CCCCCC');
-
-
-        doc
-            .rect(
-                tableX + checkWidth,
-                rowY,
-                answerWidth,
-                rowHeight
-            )
-            .stroke('#CCCCCC');
-
-
-        doc
-            .fillColor('#000000')
-            .font('Helvetica')
-            .fontSize(11)
-            .text(
-                row[0],
-                tableX + 10,
-                rowY + 10,
-                {
-                    width: checkWidth - 20
-                }
-            )
-            .text(
-                row[1] || '',
-                tableX + checkWidth + 10,
-                rowY + 10,
-                {
-                    width: answerWidth - 20
-                }
-            );
+        headerHeight: 32,
+        headerFontSize: 11,
+        bodyFontSize: 11,
+        minimumRowHeight: 32,
+        padding: 10
 
     });
 
 
-    // Reset text formatting
-    doc
-        .fillColor('#000000')
-        .font('Helvetica')
-        .fontSize(12);
+    doc.moveDown(1.5);
 
 
-    doc.moveDown();
-    doc.moveDown();
+    // Decision basis.
+    pdfWriteSection(
+        doc,
+        'Decision basis',
+        decisionRightNow
+    );
 
 
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Decision basis', 50, doc.y);
+    // Decision tension conditions.
+    if (conditions && conditions.trim()) {
 
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            decisionRightNow,
-            50,
-            doc.y
+        pdfWriteSection(
+            doc,
+            'Decision Tension Conditions',
+            conditions
         );
 
-    if(conditions) {
-    doc
-        .font('Helvetica-Bold')
-        .fontSize(16)
-        .text('Decision Tension Conditions', 50, doc.y);
-
-
-    doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-            conditions,
-            50,
-            doc.y
-        );
     }
-    
+
+
+    doc.moveDown(0.5);
 
 }
 
 
 function createPDFProofRequired(doc, formData, recordId) {
 
-    const proof = formData.get('proof'); 
-    const whoObtain = formData.get('whoObtain'); 
-    const watWhenObtain = formData.get('whenObtain'); 
+    const proof = formData.get('proof');
+    const whoObtain = formData.get('whoObtain');
+    const whenObtain = formData.get('whenObtain');
 
-
-    doc.addPage(); 
-    doc.y = 100;
-
-
-    // Section title
+    // Section title.
     doc
         .font('Helvetica-Bold')
         .fontSize(24)
-        .text('Proof required', 50, doc.y);
-
+        .fillColor('#000000')
+        .text('Proof required', 50, doc.y, {
+            width: 512
+        });
 
     doc.moveDown(0.75);
 
 
-    // Table settings
-    const tableX = 50;
-    const tableWidth = 512;
-
-    const proofWidth = 255;
-    const whoWidth = 130;
-    const byWidth = 75;
-    const statusWidth = tableWidth - proofWidth - whoWidth - byWidth;
-
-    const headerHeight = 32;
-
-
+    // Table.
     const rows = [
         [
             proof,
             whoObtain,
-            watWhenObtain,
+            whenObtain,
             'Open'
-        ],
+        ]
     ];
 
 
-    // Set body text formatting
-    doc
-        .font('Helvetica')
-        .fontSize(10);
+    pdfDrawTable(doc, {
 
+        columns: [
+            {
+                label: 'Proof or action needed',
+                width: 255
+            },
+            {
+                label: 'Who will obtain it',
+                width: 130
+            },
+            {
+                label: 'By when',
+                width: 75
+            },
+            {
+                label: 'Status',
+                width: 52
+            }
+        ],
 
-    // Row height is based only on Proof or action needed
-    // Minimum height = 5 lines
-    const rowLineHeight = 12;
-    const minimumRowHeight = rowLineHeight * 5;
+        rows,
 
-
-    const rowHeights = rows.map(row => {
-
-        const proofHeight = doc.heightOfString(row[0] || '', {
-            width: proofWidth - 20,
-            lineGap: 0
-        });
-
-
-        return Math.max(
-            minimumRowHeight,
-            proofHeight
-        ) + 8;
+        headerHeight: 32,
+        headerFontSize: 10,
+        bodyFontSize: 10,
+        minimumRowHeight: 60,
+        padding: 6
 
     });
-
-
-    // Header
-    const headerY = doc.y;
-
-
-    doc
-        .fillColor('#E6E6E6')
-        .rect(
-            tableX,
-            headerY,
-            proofWidth,
-            headerHeight
-        )
-        .fill();
-
-
-    doc
-        .rect(
-            tableX + proofWidth,
-            headerY,
-            whoWidth,
-            headerHeight
-        )
-        .fill();
-
-
-    doc
-        .rect(
-            tableX + proofWidth + whoWidth,
-            headerY,
-            byWidth,
-            headerHeight
-        )
-        .fill();
-
-
-    doc
-        .rect(
-            tableX + proofWidth + whoWidth + byWidth,
-            headerY,
-            statusWidth,
-            headerHeight
-        )
-        .fill();
-
-
-    // Header text
-    doc
-        .fillColor('#000000')
-        .font('Helvetica-Bold')
-        .fontSize(10)
-        .text(
-            'Proof or action needed',
-            tableX + 10,
-            headerY + 10,
-            {
-                width: proofWidth - 20
-            }
-        )
-        .text(
-            'Who will obtain it',
-            tableX + proofWidth + 10,
-            headerY + 10,
-            {
-                width: whoWidth - 20
-            }
-        )
-        .text(
-            'By when',
-            tableX + proofWidth + whoWidth + 10,
-            headerY + 10,
-            {
-                width: byWidth - 20
-            }
-        )
-        .text(
-            'Status',
-            tableX + proofWidth + whoWidth + byWidth + 10,
-            headerY + 10,
-            {
-                width: statusWidth - 20
-            }
-        );
-
-
-    // Rows
-    let currentY = headerY + headerHeight;
-
-
-    rows.forEach((row, index) => {
-
-        const rowHeight = rowHeights[index];
-
-        const x1 = tableX;
-        const x2 = tableX + proofWidth;
-        const x3 = x2 + whoWidth;
-        const x4 = x3 + byWidth;
-
-
-        // Cell borders
-        doc
-            .fillColor('#FFFFFF')
-            .rect(
-                x1,
-                currentY,
-                proofWidth,
-                rowHeight
-            )
-            .stroke('#CCCCCC');
-
-
-        doc
-            .rect(
-                x2,
-                currentY,
-                whoWidth,
-                rowHeight
-            )
-            .stroke('#CCCCCC');
-
-
-        doc
-            .rect(
-                x3,
-                currentY,
-                byWidth,
-                rowHeight
-            )
-            .stroke('#CCCCCC');
-
-
-        doc
-            .rect(
-                x4,
-                currentY,
-                statusWidth,
-                rowHeight
-            )
-            .stroke('#CCCCCC');
-
-
-        // Cell text
-        doc
-            .fillColor('#000000')
-            .font('Helvetica')
-            .fontSize(10)
-            .text(
-                row[0] || '',
-                x1 + 10,
-                currentY + 6,
-                {
-                    width: proofWidth - 20,
-                    lineGap: 0
-                }
-            )
-            .text(
-                row[1] || '',
-                x2 + 10,
-                currentY + 6,
-                {
-                    width: whoWidth - 20,
-                    lineGap: 0
-                }
-            )
-            .text(
-                row[2] || '',
-                x3 + 10,
-                currentY + 6,
-                {
-                    width: byWidth - 20,
-                    lineGap: 0
-                }
-            )
-            .text(
-                row[3] || '',
-                x4 + 10,
-                currentY + 6,
-                {
-                    width: statusWidth - 20,
-                    lineGap: 0
-                }
-            );
-
-
-        currentY += rowHeight;
-
-    });
-
-
-    // Move below table
-    doc.y = currentY;
 
 
     doc.moveDown(1.5);
 
 
-    // Disclaimer
+    // Disclaimer.
+    const disclaimer =
+        'This record documents the decision owner’s selected posture and stated basis for one live decision. It does not authorize capital commitment or release, replace required professional review, or provide legal, tax, accounting, or investment advice.';
+
+
     doc
         .font('Helvetica')
         .fontSize(10)
-        .fillColor('#555555')
-        .text(
-            'This record documents the decision owner’s selected posture and stated basis for one live decision. It does not authorize capital commitment or release, replace required professional review, or provide legal, tax, accounting, or investment advice.',
-            50,
-            doc.y,
-            {
-                width: 512,
-                align: 'left',
-                lineGap: 0
-            }
-        );
+        .fillColor('#555555');
+
+    const disclaimerHeight = doc.heightOfString(disclaimer, {
+        width: 512,
+        lineGap: 1
+    });
+
+    pdfEnsureSpace(doc, disclaimerHeight + 10);
+
+    doc.text(disclaimer, 50, doc.y, {
+        width: 512,
+        lineGap: 1,
+        align: 'left'
+    });
 
 
-    // Reset formatting
+    // Reset formatting.
     doc
         .fillColor('#000000')
+        .font('Helvetica')
+        .fontSize(12);
+
+}
+
+function createPDFDisclaimer(doc) {
+
+    // Start disclaimer on a new page.
+    doc.addPage();
+    doc.y = 100;
+    doc.x = 50;
+
+
+    // Header / Brand.
+    doc
+        .font('Helvetica-Bold')
+        .fontSize(16)
+        .fillColor('#000000')
+        .text('REAL ESTATE TRADECRAFT', 50, doc.y, {
+            width: 512,
+            align: 'center'
+        });
+
+    doc.moveDown(0.25);
+
+    doc
+        .font('Helvetica')
+        .fontSize(11)
+        .text('JohnWilhoit.com', 50, doc.y, {
+            width: 512,
+            align: 'center'
+        });
+
+    doc.moveDown(1.5);
+
+
+    // Disclaimer title.
+    doc
+        .font('Helvetica-Bold')
+        .fontSize(16)
+        .text('Professional Use and Disclaimer', 50, doc.y, {
+            width: 512,
+            align: 'center'
+        });
+
+    doc.moveDown(1);
+
+
+    // Disclaimer paragraphs.
+    const paragraphs = [
+
+        'This material is provided solely for professional reference and decision-support purposes. It is meant to assist with structured real estate screening and decision-making but does not constitute investment, legal, tax, accounting, engineering, environmental, valuation, lending, or other professional advice.',
+
+        'Deal Filters: The 12 Deal Filters Every Property Must Pass, along with the related output pages, interpretation pages, and The Walk-Away Test, are preliminary decision tools only. They are not underwriting, due diligence, an appraisal, a property condition assessment, a market study, or a final investment recommendation. They are designed to support disciplined judgment, not replace independent verification and qualified professional review.',
+
+        'All outputs rely on the completeness, accuracy, and reliability of the information provided or available at the time of review. No representation or warranty is made that any output, determination, interpretation, or decision posture is complete, accurate, or suitable for any specific transaction, investor, lender, property, market, or legal structure.',
+
+        'Using these materials does not establish an attorney-client, advisor-client, fiduciary, brokerage, lending, consulting, partnership, joint venture, or any other professional relationship unless it is explicitly formed in a separate written agreement. The user is solely responsible for all decisions, due diligence, underwriting conclusions, negotiations, approvals, capital commitments, and related actions.',
+
+        'Users should consult qualified legal, tax, accounting, engineering, environmental, insurance, lending, and investment professionals before making any real estate decisions. By using these materials, the user acknowledges that real estate decisions involve uncertainty and risk, and that no tool, screen, framework, or written output can eliminate the possibility of loss, error, omission, changed conditions, or adverse outcomes.',
+
+        'These materials may not be reproduced, redistributed, resold, or presented as professional advice to third parties without prior written permission from Real Estate Tradecraft, except for internal decision-support use by the original purchaser or authorized user.',
+
+        'Use these materials as a discipline tool, not as a substitute for professional judgment, independent verification, or qualified advice.'
+
+    ];
+
+
+    // Write paragraphs.
+    doc
+        .font('Helvetica')
+        .fontSize(9)
+        .fillColor('#333333');
+
+    paragraphs.forEach((paragraph) => {
+
+        const paragraphHeight = doc.heightOfString(paragraph, {
+            width: 512,
+            lineGap: 2
+        });
+
+        // Keep each paragraph together where possible.
+        pdfEnsureSpace(doc, paragraphHeight + 14);
+
+        doc.text(paragraph, 50, doc.y, {
+            width: 512,
+            lineGap: 2,
+            align: 'left'
+        });
+
+        doc.moveDown(0.7);
+
+    });
+
+
+    // Copyright.
+    doc.moveDown(0.5);
+
+    doc
+        .font('Helvetica')
+        .fontSize(9)
+        .fillColor('#555555')
+        .text('© 2026 Real Estate Tradecraft. All rights reserved.', 50, doc.y, {
+            width: 512,
+            align: 'center'
+        });
+
+
+    // Reset formatting.
+    doc
+        .fillColor('#000000')
+        .font('Helvetica')
+        .fontSize(12);
+
+}
+
+/* =====================================================
+   PDF LAYOUT HELPERS
+===================================================== */
+
+// Keep content within the printable page area.
+function pdfEnsureSpace(doc, requiredHeight, topPosition = 100) {
+
+    const bottomMargin = doc.page.margins?.bottom ?? 62;
+    const contentBottom = doc.page.height - bottomMargin;
+
+    if (doc.y + requiredHeight > contentBottom) {
+
+        doc.addPage();
+
+        // The pageAdded event handles the header.
+        doc.y = topPosition;
+        doc.x = 50;
+
+        return true;
+    }
+
+    return false;
+}
+
+
+// Write a heading and its associated text.
+function pdfWriteSection(doc, heading, body, options = {}) {
+
+    const x = options.x ?? 50;
+    const width = options.width ?? 512;
+    const headingSize = options.headingSize ?? 16;
+    const bodySize = options.bodySize ?? 12;
+    const spacing = options.spacing ?? 16;
+
+    const headingText = String(heading ?? '');
+    const bodyText = String(body ?? '');
+
+    doc
+        .font('Helvetica-Bold')
+        .fontSize(headingSize);
+
+    const headingHeight = doc.heightOfString(headingText, {
+        width
+    });
+
+    // Keep the heading and at least the beginning of its body together.
+    pdfEnsureSpace(doc, headingHeight + 45);
+
+    doc
+        .font('Helvetica-Bold')
+        .fontSize(headingSize)
+        .fillColor('#000000')
+        .text(headingText, x, doc.y, {
+            width
+        });
+
+    doc.moveDown(0.35);
+
+    doc
+        .font('Helvetica')
+        .fontSize(bodySize)
+        .fillColor('#000000')
+        .text(bodyText, x, doc.y, {
+            width,
+            lineGap: 2
+        });
+
+    doc.y += spacing;
+    doc.x = x;
+}
+
+
+// Convert null/undefined values into safe strings.
+function pdfValue(value) {
+    return value == null ? '' : String(value);
+}
+
+
+// Convert stored form values into readable text.
+function pdfFormatAnswer(value) {
+
+    return pdfValue(value)
+        .replace(/-/g, ' ')
+        .replace(/\b\w/g, character => character.toUpperCase());
+}
+
+
+// Draw a table with automatic page breaks and repeated headers.
+function pdfDrawTable(doc, options = {}) {
+
+    const x = options.x ?? 50;
+    const width = options.width ?? 512;
+    const columns = options.columns ?? [];
+    const rows = options.rows ?? [];
+
+    const headerHeight = options.headerHeight ?? 32;
+    const headerFontSize = options.headerFontSize ?? 10;
+    const bodyFontSize = options.bodyFontSize ?? 11;
+    const minimumRowHeight = options.minimumRowHeight ?? 28;
+    const padding = options.padding ?? 10;
+
+    const borderColor = options.borderColor ?? '#104E75';
+    const headerFill = options.headerFill ?? '#E6E6E6';
+
+    const tableBottom = () => {
+        const bottomMargin = doc.page.margins?.bottom ?? 62;
+        return doc.page.height - bottomMargin;
+    };
+
+
+    // Draw table header.
+    function drawHeader() {
+
+        const headerY = doc.y;
+        let currentX = x;
+
+        columns.forEach(column => {
+
+            doc
+                .fillColor(headerFill)
+                .rect(
+                    currentX,
+                    headerY,
+                    column.width,
+                    headerHeight
+                )
+                .fill();
+
+            doc
+                .strokeColor(borderColor)
+                .lineWidth(1)
+                .rect(
+                    currentX,
+                    headerY,
+                    column.width,
+                    headerHeight
+                )
+                .stroke();
+
+            doc
+                .fillColor('#000000')
+                .font('Helvetica-Bold')
+                .fontSize(headerFontSize)
+                .text(
+                    column.label,
+                    currentX + padding,
+                    headerY + 8,
+                    {
+                        width: column.width - (padding * 2),
+                        height: headerHeight - 10,
+                        lineGap: 0
+                    }
+                );
+
+            currentX += column.width;
+
+        });
+
+        doc.y = headerY + headerHeight;
+        doc.x = x;
+    }
+
+
+    // Draw initial header.
+    pdfEnsureSpace(doc, headerHeight + minimumRowHeight);
+    drawHeader();
+
+
+    // Draw table rows.
+    rows.forEach(row => {
+
+        // Calculate the required height for every cell.
+        doc
+            .font('Helvetica')
+            .fontSize(bodyFontSize);
+
+        const cellHeights = columns.map((column, index) => {
+
+            const value = pdfValue(row[index]);
+
+            return doc.heightOfString(value, {
+                width: column.width - (padding * 2),
+                lineGap: 1
+            });
+
+        });
+
+        const rowHeight = Math.max(
+            minimumRowHeight,
+            ...cellHeights
+        ) + 12;
+
+
+        // Move the entire row to the next page if necessary.
+        if (doc.y + rowHeight > tableBottom()) {
+
+            doc.addPage();
+            doc.y = 100;
+
+            drawHeader();
+        }
+
+
+        const rowY = doc.y;
+        let currentX = x;
+
+
+        columns.forEach((column, index) => {
+
+            const value = pdfValue(row[index]);
+
+            // Cell background.
+            doc
+                .fillColor('#FFFFFF')
+                .rect(
+                    currentX,
+                    rowY,
+                    column.width,
+                    rowHeight
+                )
+                .fill();
+
+            // Cell border.
+            doc
+                .strokeColor(borderColor)
+                .lineWidth(1)
+                .rect(
+                    currentX,
+                    rowY,
+                    column.width,
+                    rowHeight
+                )
+                .stroke();
+
+            // Cell text.
+            doc
+                .fillColor('#000000')
+                .font('Helvetica')
+                .fontSize(bodyFontSize)
+                .text(
+                    value,
+                    currentX + padding,
+                    rowY + 6,
+                    {
+                        width: column.width - (padding * 2),
+                        lineGap: 1
+                    }
+                );
+
+            currentX += column.width;
+
+        });
+
+
+        doc.y = rowY + rowHeight;
+        doc.x = x;
+
+    });
+
+
+    // Reset formatting.
+    doc
+        .fillColor('#000000')
+        .strokeColor('#000000')
         .font('Helvetica')
         .fontSize(12);
 
