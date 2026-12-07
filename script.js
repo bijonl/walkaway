@@ -332,6 +332,8 @@ const recordConditionsBasis = document.querySelector('#record-conditions-proof')
 // Decision Record and ID
 const dealReference = document.querySelector('#wat-dealReference'); 
 const dealOwner = document.querySelector('#wat-name'); 
+const firstName = document.querySelector('#wat-first-name'); 
+const lastName = document.querySelector('#wat-last-name'); 
 const dealDate = document.querySelector('#wat-date'); 
 const decision = document.querySelectorAll('input[name="decision"]');
 
@@ -495,7 +497,7 @@ function updateIdentification() {
     }
 
     recordidAndDecision.innerHTML = `
-        ${dealReference.value} / ${dealOwner.value} / ${formattedDate} / ${decisionText}
+        ${dealReference.value} / ${[firstName.value, lastName.value].filter(Boolean).join(' ')} (${dealOwner.value}) / ${formattedDate} / ${decisionText}
     `;
 }
 
@@ -508,6 +510,8 @@ updateIdentification();
 
 dealReference.addEventListener('change', updateIdentification);
 dealOwner.addEventListener('change', updateIdentification);
+firstName.addEventListener('change', updateIdentification);
+lastName.addEventListener('change', updateIdentification);
 dealDate.addEventListener('change', updateIdentification);
 decision.forEach((radio) => {
     radio.addEventListener('change', () => {
@@ -594,8 +598,94 @@ document.querySelector('form').addEventListener('submit', (e) => {
     const formData = new FormData(e.target);
 
     generatePDF(formData, recordId); 
+    sendToSquarespaceList(
+        formData.get('email'),
+        formData.get('firstName'),
+        formData.get('lastName')
+    );
 
 });
+
+
+// =====================================================
+// SQUARESPACE MAILING LIST
+// Fills in a hidden native Squarespace Newsletter Block on the
+// same page and submits it, so the email goes into the site's
+// mailing list (Contacts / Email Campaigns). No API key needed.
+// =====================================================
+
+// CSS selector for the newsletter block's form. If the page has more
+// than one newsletter block, use the block's id instead, e.g.
+// '#block-yui_3_17_2_1_123456789_1234 .newsletter-form'
+const SQSP_NEWSLETTER_FORM_SELECTOR = '.newsletter-form';
+
+function getSquarespaceNewsletterForm() {
+    const el = document.querySelector(SQSP_NEWSLETTER_FORM_SELECTOR);
+    if (!el) return null;
+    // Works whether the class is on the <form> itself or on a wrapper.
+    return el.matches('form') ? el : (el.querySelector('form') || el.closest('form'));
+}
+
+function hideSquarespaceNewsletterBlock() {
+    const form = getSquarespaceNewsletterForm();
+    if (!form) return;
+    const block = form.closest('.sqs-block') || form;
+    block.style.display = 'none';
+}
+
+// Set an input's value in a way both plain JS and React-style
+// handlers will notice.
+function setNativeValue(input, value) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// Fills the first matching field, if the newsletter block has one.
+function fillIfPresent(form, selector, value) {
+    const input = form.querySelector(selector);
+    if (input && value) setNativeValue(input, value);
+}
+
+function sendToSquarespaceList(email, first, last) {
+    try {
+        const form = getSquarespaceNewsletterForm();
+        if (!form) {
+            console.warn('WAT: no Squarespace newsletter block found on this page; email not added to list.');
+            return;
+        }
+
+        const emailInput = form.querySelector('input[type="email"], input[name="email"]');
+        if (!emailInput) {
+            console.warn('WAT: newsletter block has no email field.');
+            return;
+        }
+
+        setNativeValue(emailInput, email);
+
+        // Only used if the newsletter block has its name fields turned on.
+        fillIfPresent(form, 'input[name="fname"], input[name*="first" i], input[autocomplete="given-name"]', first);
+        fillIfPresent(form, 'input[name="lname"], input[name*="last" i], input[autocomplete="family-name"]', last);
+
+        const submitBtn = form.querySelector('button[type="submit"], input[type="submit"], button');
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit(submitBtn || undefined);
+        } else if (submitBtn) {
+            submitBtn.click();
+        }
+
+        console.log('WAT: email sent to Squarespace mailing list.');
+    } catch (err) {
+        // Never let list signup break the PDF.
+        console.error('WAT: mailing list signup failed.', err);
+    }
+}
+
+// Squarespace loads blocks with the page, but run on load too in case
+// this script is placed above the block.
+hideSquarespaceNewsletterBlock();
+window.addEventListener('load', hideSquarespaceNewsletterBlock);
 
 //     // =====================================================
 //     // PDF STARTS HERE
@@ -911,6 +1001,10 @@ function PDFCreateTable(doc, formData, recordId) {
 
     const dealReference = formData.get('dealReference');
     const decisionOwner = formData.get('email');
+    const ownerName = [formData.get('firstName'), formData.get('lastName')]
+        .map((v) => (v || '').trim())
+        .filter(Boolean)
+        .join(' ');
     const decisionDate = formData.get('date');
 
 
@@ -937,7 +1031,8 @@ function PDFCreateTable(doc, formData, recordId) {
 
     const rows = [
         ['Decision / deal name', dealReference],
-        ['Decision owner', decisionOwner],
+        ['Decision owner', ownerName],
+        ['Decision owner email', decisionOwner],
         ['Decision date', formattedDate],
         ['Record ID', recordId],
         ['Generated', generatedTimestamp]
